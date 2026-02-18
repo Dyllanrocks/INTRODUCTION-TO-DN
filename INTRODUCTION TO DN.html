@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Disaster Nursing – PNLE Interactive Quiz</title>
+  <style>
+    :root { --bg:#0b1020; --card:#121a33; --muted:#a9b3d3; --text:#eef2ff; --good:#22c55e; --bad:#ef4444; --accent:#60a5fa; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 24px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1200px 700px at 20% 0%, #1b2a68 0%, var(--bg) 55%);
+      color: var(--text);
+    }
+    .wrap { max-width: 860px; margin: 0 auto; }
+    .topbar { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+    .title { font-size: 20px; font-weight: 700; letter-spacing: .2px; }
+    .pill {
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.12);
+      padding: 8px 12px; border-radius: 999px;
+      color: var(--muted); font-size: 13px;
+    }
+    .card {
+      margin-top: 16px;
+      background: rgba(18,26,51,.92);
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 12px 30px rgba(0,0,0,.35);
+    }
+    .progress {
+      height: 10px; background: rgba(255,255,255,.10);
+      border-radius: 999px; overflow:hidden;
+      margin: 12px 0 18px;
+    }
+    .bar { height:100%; width:0%; background: linear-gradient(90deg, var(--accent), #a78bfa); transition: width .25s ease; }
+    .qno { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+    .question { font-size: 18px; line-height: 1.4; margin: 0 0 14px; }
+    .choices { display:grid; gap:10px; margin-top: 10px; }
+    button.choice {
+      width:100%;
+      text-align:left;
+      padding: 12px 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.12);
+      color: var(--text);
+      cursor:pointer;
+      transition: transform .05s ease, background .15s ease, border-color .15s ease;
+      font-size: 15px;
+    }
+    button.choice:hover { background: rgba(255,255,255,.10); }
+    button.choice:active { transform: scale(0.99); }
+    button.choice[disabled] { cursor:not-allowed; opacity: .9; }
+    .choice.correct { border-color: rgba(34,197,94,.8); background: rgba(34,197,94,.12); }
+    .choice.wrong { border-color: rgba(239,68,68,.85); background: rgba(239,68,68,.12); }
+    .feedback {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.12);
+      display:none;
+    }
+    .feedback.show { display:block; }
+    .feedback h3 { margin: 0 0 6px; font-size: 15px; }
+    .feedback p { margin: 6px 0 0; color: var(--muted); line-height: 1.45; }
+    .row { display:flex; gap:10px; margin-top: 14px; flex-wrap:wrap; }
+    .btn {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.08);
+      color: var(--text);
+      cursor:pointer;
+      font-weight: 600;
+    }
+    .btn.primary { background: rgba(96,165,250,.18); border-color: rgba(96,165,250,.45); }
+    .btn:disabled { opacity:.55; cursor:not-allowed; }
+    .footer { margin-top: 14px; color: var(--muted); font-size: 12px; }
+    .toggle {
+      display:flex; gap:8px; align-items:center;
+      color: var(--muted); font-size: 13px;
+    }
+    input[type="checkbox"] { transform: scale(1.1); }
+    .result {
+      display:none;
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+    }
+    .result.show { display:block; }
+    .result .big { font-size: 18px; font-weight: 800; }
+    .small { color: var(--muted); margin-top: 6px; }
+    @media (prefers-reduced-motion: reduce) {
+      .bar, button.choice { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="title">Disaster Nursing – PNLE Interactive Quiz</div>
+      <div class="pill" id="scorePill">Score: 0</div>
+      <div class="pill" id="modePill">Mode: One-by-one</div>
+    </div>
+
+    <div class="card">
+      <div class="progress" aria-label="progress"><div class="bar" id="bar"></div></div>
+
+      <div class="toggle">
+        <input id="shuffle" type="checkbox" checked />
+        <label for="shuffle">Shuffle questions</label>
+        <span style="opacity:.5;">•</span>
+        <input id="showRationale" type="checkbox" checked />
+        <label for="showRationale">Show rationale after answering</label>
+      </div>
+
+      <div class="qno" id="qno">Question</div>
+      <p class="question" id="questionText">Loading…</p>
+
+      <div class="choices" id="choices"></div>
+
+      <div class="feedback" id="feedback">
+        <h3 id="fbTitle"></h3>
+        <div id="fbBody"></div>
+      </div>
+
+      <div class="row">
+        <button class="btn" id="restartBtn">Restart</button>
+        <button class="btn" id="revealBtn">Reveal Answer</button>
+        <button class="btn primary" id="nextBtn" disabled>Next</button>
+      </div>
+
+      <div class="result" id="result">
+        <div class="big" id="resultBig"></div>
+        <div class="small" id="resultSmall"></div>
+      </div>
+
+      <div class="footer">
+        Built from your Disaster Nursing lecture (pre-impact, impact, post-impact; disaster definition/classification; disaster epidemiology; management cycle; health effects; triage).
+      </div>
+    </div>
+  </div>
+
+<script>
+  // 20 items from your earlier sets (plus aligned rationales)
+  const BANK = [
+    {
+      q: "A typhoon is forecasted to hit a coastal community within 48 hours. The nurse is assigned to the municipal disaster preparedness team. Which action should the nurse prioritize?",
+      choices: ["Provide psychological counseling to victims", "Assist in preparing shelters and emergency aid stations", "Perform triage on injured victims", "Evaluate disaster response effectiveness"],
+      answerIndex: 1,
+      rationale: "Pre-impact phase focuses on preparedness: organizing shelters, supplies, warning/communication, and emergency stations."
+    },
+    {
+      q: "A strong earthquake struck a province and many injured victims were brought to evacuation centers. What is the nurse’s priority action?",
+      choices: ["Conduct research about earthquake effects", "Perform rapid assessment and triage", "Evaluate disaster preparedness plan", "Conduct long-term rehabilitation"],
+      answerIndex: 1,
+      rationale: "During the impact/response period, rapid assessment and triage with life-saving measures come first."
+    },
+    {
+      q: "A survivor repeatedly cries, trembles, and keeps retelling the disaster experience. Which stage is the victim experiencing?",
+      choices: ["Denial", "Acceptance", "Recovery", "Strong emotional response"],
+      answerIndex: 3,
+      rationale: "Strong emotional response includes intense reactions like crying, trembling, heightened sensitivity, and repetitive recounting."
+    },
+    {
+      q: "A chemical plant exploded causing injury to hundreds of residents. This type of disaster is classified as:",
+      choices: ["Natural disaster", "Man-made disaster", "Combination/Synergistic disaster", "Creeping disaster"],
+      answerIndex: 1,
+      rationale: "Technologic/industrial accidents are man-made disasters."
+    },
+    {
+      q: "Which situation best describes a disaster?",
+      choices: ["An event managed by routine hospital procedures", "A situation that overwhelms the community’s ability to cope", "An event with minimal damage and injuries", "An incident requiring only local clinic intervention"],
+      answerIndex: 1,
+      rationale: "A disaster overwhelms available resources and coping capacity and needs extraordinary efforts."
+    },
+    {
+      q: "Which intervention best reflects the goal of disaster nursing?",
+      choices: ["Prevent all disasters from happening", "Provide comfort only after disasters", "Meet the basic survival needs of affected populations", "Focus only on environmental damage"],
+      answerIndex: 2,
+      rationale: "Core goal: meet immediate basic survival needs (water, food, shelter, security) and protect health."
+    },
+    {
+      q: "Which situation is an example of an internal disaster?",
+      choices: ["Flood affecting a community", "Typhoon damaging houses", "Hospital fire disrupting services", "Earthquake affecting the province"],
+      answerIndex: 2,
+      rationale: "Internal disasters disrupt normal hospital function (e.g., fire, loss of utilities, structural damage)."
+    },
+    {
+      q: "A nurse is helping rebuild homes and restore community functioning months after a typhoon. This phase is called:",
+      choices: ["Mitigation", "Preparedness", "Response", "Recovery"],
+      answerIndex: 3,
+      rationale: "Recovery includes rehabilitation, reconstruction, and return toward normal functioning."
+    },
+    {
+      q: "Which action demonstrates correct disaster nursing principle?",
+      choices: ["Provide routine care first", "Perform triage and initiate life-saving measures", "Focus on documentation first", "Wait for physician orders"],
+      answerIndex: 1,
+      rationale: "Disaster principle: triage and life-saving measures first; essential interventions prioritized."
+    },
+    {
+      q: "After a typhoon, many victims developed infectious diseases due to poor sanitation and crowding. This is an example of:",
+      choices: ["Psychological effect", "Environmental imbalance", "Infrastructure destruction", "Population movement"],
+      answerIndex: 1,
+      rationale: "Environmental imbalances increase risk of communicable disease (contaminated water, poor sanitation, vectors)."
+    },
+
+    // 11–20
+    {
+      q: "Following a volcanic eruption, four clients arrived at the evacuation center. Which client should the nurse attend to first?",
+      choices: ["Client with minor abrasions and crying", "Client with fractured arm and stable vital signs", "Client with severe respiratory distress", "Client with fever and cough"],
+      answerIndex: 2,
+      rationale: "Priority is airway/breathing: severe respiratory distress is immediate."
+    },
+    {
+      q: "After a major flood, the nurse monitors cases of diarrhea and leptospirosis. This activity is an example of:",
+      choices: ["Disaster preparedness", "Disaster mitigation", "Disease surveillance and control", "Psychological intervention"],
+      answerIndex: 2,
+      rationale: "Disaster epidemiology includes surveillance/control to prevent further adverse health effects."
+    },
+    {
+      q: "A nurse is providing emotional support to victims who lost family members during a landslide. Which disaster phase is this?",
+      choices: ["Pre-impact phase", "Impact phase", "Post-impact phase", "Mitigation phase"],
+      answerIndex: 2,
+      rationale: "Post-impact includes recovery period and psychosocial support after the immediate event."
+    },
+    {
+      q: "Which situation is an example of a rapid-onset disaster?",
+      choices: ["Famine", "Drought", "Earthquake", "Chronic malnutrition"],
+      answerIndex: 2,
+      rationale: "Earthquakes occur suddenly with immediate impact; drought/famine are creeping."
+    },
+    {
+      q: "Which is an example of a creeping disaster?",
+      choices: ["Bombing", "Earthquake", "Typhoon", "Drought"],
+      answerIndex: 3,
+      rationale: "Creeping disasters develop slowly (e.g., droughts/famines)."
+    },
+    {
+      q: "Which activity demonstrates preparedness?",
+      choices: ["Evacuating victims during the event", "Providing emergency surgery", "Conducting disaster drills", "Rebuilding homes"],
+      answerIndex: 2,
+      rationale: "Preparedness includes planning, drills, stockpiling, training, and coordination before impact."
+    },
+    {
+      q: "A survivor says, “This cannot be happening. Everything is fine.” Which stage is this?",
+      choices: ["Acceptance", "Denial", "Recovery", "Strong emotional response"],
+      answerIndex: 1,
+      rationale: "Denial involves minimizing/ignoring the magnitude of the event."
+    },
+    {
+      q: "Which intervention best promotes quality of life among survivors?",
+      choices: ["Provide long-term rehabilitation support", "Focus only on emergency care", "Ignore emotional needs", "Prioritize hospital income"],
+      answerIndex: 0,
+      rationale: "Disaster nursing aims for the highest achievable quality of life—rehab and holistic support matter."
+    },
+    {
+      q: "Which situation reflects destruction of health infrastructure?",
+      choices: ["Lack of food supply", "Hospital destroyed by earthquake", "Emotional trauma", "Population displacement"],
+      answerIndex: 1,
+      rationale: "Damage to health facilities disables the healthcare system’s ability to respond."
+    },
+    {
+      q: "The oil spill incident affecting coastal areas is classified as:",
+      choices: ["Natural disaster", "Environmental hazard", "Internal disaster", "Complex emergency"],
+      answerIndex: 1,
+      rationale: "Oil spills are environmental hazards and a form of technologic/man-made event with ecological impact."
+    },
+  ];
+
+  const el = (id) => document.getElementById(id);
+
+  let questions = [];
+  let idx = 0;
+  let score = 0;
+  let answered = false;
+
+  function shuffleArray(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function reset() {
+    const doShuffle = el("shuffle").checked;
+    questions = doShuffle ? shuffleArray([...BANK]) : [...BANK];
+    idx = 0;
+    score = 0;
+    answered = false;
+    el("scorePill").textContent = `Score: ${score}`;
+    el("result").classList.remove("show");
+    render();
+  }
+
+  function render() {
+    const q = questions[idx];
+    el("qno").textContent = `Question ${idx + 1} of ${questions.length}`;
+    el("questionText").textContent = q.q;
+
+    const pct = Math.round((idx / questions.length) * 100);
+    el("bar").style.width = `${pct}%`;
+
+    const choicesDiv = el("choices");
+    choicesDiv.innerHTML = "";
+    answered = false;
+    el("nextBtn").disabled = true;
+
+    // hide feedback until answered/reveal
+    el("feedback").classList.remove("show");
+    el("fbTitle").textContent = "";
+    el("fbBody").innerHTML = "";
+
+    q.choices.forEach((txt, i) => {
+      const btn = document.createElement("button");
+      btn.className = "choice";
+      btn.type = "button";
+      btn.innerHTML = `<strong>${String.fromCharCode(65+i)}.</strong> ${txt}`;
+      btn.addEventListener("click", () => choose(i));
+      choicesDiv.appendChild(btn);
+    });
+
+    // if last question, Next becomes Finish
+    el("nextBtn").textContent = (idx === questions.length - 1) ? "Finish" : "Next";
+  }
+
+  function lockChoices() {
+    [...document.querySelectorAll("button.choice")].forEach(b => b.disabled = true);
+  }
+
+  function showFeedback(isCorrect, pickedIndex, revealed=false) {
+    const q = questions[idx];
+    const showRationale = el("showRationale").checked;
+
+    el("feedback").classList.add("show");
+    el("fbTitle").textContent = isCorrect ? "Correct ✅" : (revealed ? "Answer Revealed 🔎" : "Incorrect ❌");
+
+    const correctLetter = String.fromCharCode(65 + q.answerIndex);
+    const pickedLetter = pickedIndex == null ? "-" : String.fromCharCode(65 + pickedIndex);
+
+    let body = `<div><strong>Correct Answer:</strong> ${correctLetter}</div>`;
+    if (pickedIndex != null && !revealed) body += `<div><strong>Your Answer:</strong> ${pickedLetter}</div>`;
+    if (showRationale) body += `<p><strong>Rationale:</strong> ${q.rationale}</p>`;
+    el("fbBody").innerHTML = body;
+  }
+
+  function choose(i) {
+    if (answered) return;
+    answered = true;
+
+    const q = questions[idx];
+    const buttons = [...document.querySelectorAll("button.choice")];
+
+    // mark correct and wrong
+    buttons[q.answerIndex].classList.add("correct");
+    if (i !== q.answerIndex) buttons[i].classList.add("wrong");
+
+    const isCorrect = (i === q.answerIndex);
+    if (isCorrect) {
+      score += 1;
+      el("scorePill").textContent = `Score: ${score}`;
+    }
+
+    lockChoices();
+    showFeedback(isCorrect, i, false);
+    el("nextBtn").disabled = false;
+  }
+
+  function reveal() {
+    if (answered) return;
+    answered = true;
+
+    const q = questions[idx];
+    const buttons = [...document.querySelectorAll("button.choice")];
+    buttons[q.answerIndex].classList.add("correct");
+    lockChoices();
+    showFeedback(false, null, true);
+    el("nextBtn").disabled = false;
+  }
+
+  function next() {
+    if (!answered) return;
+
+    if (idx < questions.length - 1) {
+      idx += 1;
+      render();
+      return;
+    }
+    // finish
+    el("bar").style.width = "100%";
+    const percent = Math.round((score / questions.length) * 100);
+    el("resultBig").textContent = `Final Score: ${score} / ${questions.length} (${percent}%)`;
+    el("resultSmall").textContent =
+      percent >= 75
+        ? "Nice! You’re at/above a common passing benchmark. Want a harder set with SATA + prioritization?"
+        : "Keep going—do another round and focus on rationales (triage, phases, definitions, epidemiology).";
+    el("result").classList.add("show");
+    el("nextBtn").disabled = true;
+  }
+
+  el("restartBtn").addEventListener("click", reset);
+  el("nextBtn").addEventListener("click", next);
+  el("revealBtn").addEventListener("click", reveal);
+  el("shuffle").addEventListener("change", reset);
+
+  // initial
+  reset();
+</script>
+</body>
+</html>
